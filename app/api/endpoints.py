@@ -26,6 +26,7 @@ async def analyze_repository(request: AnalyzeRequest):
             "repo_path": request.repo_path,
             "repo_structure": {},
             "analyzed_files": [],
+            "file_contents": [],
             "manifest_findings": [],
             "ci_issues": [],
             "risk_report": "",

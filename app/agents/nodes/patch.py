@@ -4,37 +4,46 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 import json
 
+
 def generate_patch_node(state: AgentState) -> dict:
     """
-    Generates proposed code patches based on the risk report.
+    Generates concrete, repo-specific code patches from the risk report.
     """
     print("--- Generating Patches ---")
-    
+
     llm = get_llm()
-    
+
     prompt = ChatPromptTemplate.from_template("""
-    Based on the following Risk Report, suggest concrete code patches for the most critical issues.
-    
-    Risk Report:
-    {report}
-    
-    Output Format:
-    Return a JSON list of objects with 'file_path', 'explanation', and 'patched_content'.
-    Do not output markdown formatting for the JSON, just the raw JSON string.
-    """)
-    
+You are a senior DevOps engineer. Based on the Risk Report below, generate concrete code patches.
+
+Risk Report:
+{report}
+
+Rules:
+- Only produce patches for issues explicitly identified in the report
+- Each patch must contain the corrected file content (not just a diff)
+- Use realistic, production-quality fixes
+- Do NOT make up issues that aren't in the report
+
+Output a JSON array (raw JSON only, no markdown fencing) where each item has:
+  "path"          - relative file path
+  "explanation"   - one-sentence description of what was fixed
+  "content"       - the full corrected file content (or the corrected snippet if the file is large)
+""")
+
     chain = prompt | llm | StrOutputParser()
-    
+
     try:
-        result = chain.invoke({"report": state["risk_report"]})
-        # Clean up potential markdown code blocks if the LLM adds them
-        clean_result = result.replace("```json", "").replace("```", "").strip()
-        patches = json.loads(clean_result)
+        raw = chain.invoke({"report": state.get("risk_report", "")})
+        clean = raw.replace("```json", "").replace("```", "").strip()
+        patches = json.loads(clean)
+        if not isinstance(patches, list):
+            patches = []
     except Exception as e:
         print(f"Error generating patches: {e}")
         patches = []
-        
+
     return {
         "proposed_patches": patches,
-        "next_step": "end"
+        "next_step": "end",
     }

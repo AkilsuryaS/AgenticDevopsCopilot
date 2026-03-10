@@ -13,6 +13,7 @@ class AgentState(TypedDict):
     # Analysis Artifacts
     repo_structure: Optional[Dict[str, Any]]
     analyzed_files: List[str]
+    file_contents: List[Dict[str, str]]  # [{path, content, extension}]
     
     # Findings
     manifest_findings: List[Dict[str, Any]]

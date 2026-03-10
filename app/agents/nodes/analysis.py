@@ -23,10 +23,21 @@ def analyze_repo_node(state: AgentState) -> dict:
         temp_dir = tempfile.mkdtemp()
         try:
             print(f"Cloning {repo_path} to {temp_dir}...")
-            subprocess.run(["git", "clone", repo_path, temp_dir], check=True)
+            result = subprocess.run(
+                ["git", "clone", repo_path, temp_dir],
+                capture_output=True, text=True
+            )
+            if result.returncode != 0:
+                stderr = result.stderr.strip()
+                raise ValueError(
+                    f"Could not clone repository. "
+                    f"Make sure it is public and the URL is correct.\nGit error: {stderr}"
+                )
             target_path = temp_dir
+        except ValueError:
+            raise
         except Exception as e:
-            return {"error": f"Failed to clone repo: {e}", "next_step": "end"}
+            raise ValueError(f"Failed to clone repo: {e}") from e
     else:
         target_path = repo_path
 
@@ -47,10 +58,11 @@ def analyze_repo_node(state: AgentState) -> dict:
     
     
     analyzed_paths = [f['path'] for f in files]
-    
+
     return {
         "repo_structure": structure,
         "analyzed_files": analyzed_paths,
+        "file_contents": files,
         "repo_path": repo_path,
         "next_step": "risk",
         "cleanup_path": target_path if repo_path.startswith(("http://", "https://")) else None
